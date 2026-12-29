@@ -1,0 +1,401 @@
+# ==============================================================================
+# Budie - .gitignore
+# Tech stack: Python 3.10+, PyQt6, PyInstaller, faster-whisper, Deepgram, OCR
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Byte-compiled / optimized / DLL files
+# ------------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+# C extensions & dynamic libraries
+*.dylib
+*.dll
+
+# ------------------------------------------------------------------------------
+# Virtual Environments
+# ------------------------------------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ------------------------------------------------------------------------------
+# Packaging & Distribution (PyInstaller, wheel, setuptools)
+# ------------------------------------------------------------------------------
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+*.whl
+*.manifest
+
+# PyInstaller temporary files (do NOT ignore the source budie.spec)
+budie.exe
+!budie.spec
+
+# Windows Shortcuts created by installers
+*.lnk
+
+# ------------------------------------------------------------------------------
+# Environment Variables & Secrets
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+
+# ------------------------------------------------------------------------------
+# Personal Career Context & Candidate Documents (PII / Sensitive)
+# ------------------------------------------------------------------------------
+# Candidates' personal resumes, job descriptions, and parsed documents
+context/resume.txt
+context/job_description.txt
+context/*.pdf
+context/*.docx
+!context/.gitkeep
+!context/*.example
+
+# ------------------------------------------------------------------------------
+# Local Databases & Knowledge Base Index
+# ------------------------------------------------------------------------------
+data/
+*.sqlite3
+*.sqlite
+*.db
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# ------------------------------------------------------------------------------
+# Model Weights & Audio / Speech / OCR Caches
+# ------------------------------------------------------------------------------
+.cache/
+/models/
+/whisper/
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+
+# Temporary audio captures & screen capture dumps
+*.wav
+*.mp3
+*.ogg
+*.flac
+temp_*.png
+capture_*.png
+screenshot_*.png
+
+# ------------------------------------------------------------------------------
+# Testing, Coverage & Linters
+# ------------------------------------------------------------------------------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# ------------------------------------------------------------------------------
+# Logs & Temporary Files
+# ------------------------------------------------------------------------------
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# ------------------------------------------------------------------------------
+# Operating System Artifacts
+# ------------------------------------------------------------------------------
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+
+# ------------------------------------------------------------------------------
+# IDE & Editor Files
+# ------------------------------------------------------------------------------
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# VS Code (preserve shared settings & launch configs if present, ignore local/user cache)
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+
+# ==============================================================================
+# Budie - .gitignore (Python Application)
+# ==============================================================================
+
+# ==============================================================================
+# 1) Python Byte-code Files
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyd
+
+# ==============================================================================
+# 2) Distribution & Packaging
+# ==============================================================================
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+*.whl
+*.manifest
+
+# PyInstaller temporary files
+*.spec
+*.spec.bak
+
+# Windows-specific executables & installers (already in dist/ but good to be explicit)
+budie*.exe
+
+# ==============================================================================
+# 3) Environment Variables & Secrets
+# ==============================================================================
+.env
+.env.*
+!.env.example
+*.env
+*.env.example
+!*.
+
+# ==============================================================================
+# 4) Personal Career Context (PII)
+# ==============================================================================
+!context/resume.txt
+!context/job_description.txt
+!context/*.pdf
+!context/*.docx
+
+# ==============================================================================
+# 5) Local Databases & Indexes
+# ==============================================================================
+
+# SQLite databases (already covered by data/ but adding specific extensions)
+*.sqlite3
+*.sqlite
+*.db
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+!data/knowledge_base.sqlite3
+!data/resume.sqlite3
+
+# ==============================================================================
+# 6) Model Weights & Caches
+# ==============================================================================
+
+# Model weights
+/models/
+/whisper/
+.cache/
+.cache/huggingface/
+
+# Fast-whisper / ONNX / PyTorch models
+*.onnx
+*.bin
+*.pt
+*.pth
+*.safetensors
+!models/tiny.onnx
+
+# ==============================================================================
+# 7) Temporary Audio & Screen Captures
+# ==============================================================================
+
+# Audio captures
+*.wav
+*.mp3
+*.ogg
+*.flac
+
+# Screen captures
+temp_*.png
+capture_*.png
+screenshot_*.png
+!captures/*.png
+
+# ==============================================================================
+# 8) Testing & Coverage
+# ==============================================================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# ==============================================================================
+# 9) Logs & Temporary Files
+# ==============================================================================
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# ==============================================================================
+# 10) Operating System Files
+# ==============================================================================
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux/Unix
+*~
+
+# ==============================================================================
+# 11) IDE & Editor Files
+# ==============================================================================
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+
+# ==============================================================================
+# 12) Documentation & Examples (only ignore specific files)
+# ==============================================================================
+# Ignore docs/ and examples/ entirely (NOT recommended - keep if you want to 
+# share docs with users!)
+# docs/
+# examples/
+
+# Alternative: Only ignore certain example files
+# examples/*.py
+# examples/todo.md
+
+# ==============================================================================
+# 13) Data directory (UNCOMMENT with CAUTION!)
+# ==============================================================================
+# ⚠️ Uncomment the line below ONLY if you do NOT want to share your personal
+# data with the public repository. This includes: resumes, job descriptions,
+# chat history, settings, and any generated data.
+# data/
+
+# If you uncomment the line above, make sure to also uncomment:
+# - data/resume.sqlite3
+# - data/knowledge_base.sqlite3
+# - context/resume.txt
+# - context/job_description.txt
+ServiceNowDocs/*
+job_description.txt
+context/resume.txt
+
+# ------------------------------------------------------------------------------
+# Flutter Mobile Application (mobile/)
+# Track source, assets, platform configs & pubspec.lock; ignore generated artifacts
+# ------------------------------------------------------------------------------
+!mobile/lib/models/
+!mobile/lib/models/**
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/.pub-cache/
+mobile/.pub/
+mobile/build/
+mobile/coverage/
+mobile/**/*.iml
+mobile/**/*.apk
+mobile/**/*.aab
+mobile/**/*.ipa
+mobile/**/*.dSYM/
+mobile/**/key.properties
+mobile/**/*.keystore
+mobile/**/*.jks
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/.cxx/
+mobile/android/local.properties
+
+# ------------------------------------------------------------------------------
+# Blood Language Desktop Application (budie-blood/)
+# Track Blood sources, native C bridge, manifests & docs; ignore build/store artifacts
+# ------------------------------------------------------------------------------
+!budie-blood/
+!budie-blood/.gitignore
+!budie-blood/package.blood
+!budie-blood/package.lock
+!budie-blood/*.md
+!budie-blood/src/
+!budie-blood/src/**/*.blood
+!budie-blood/native/
+!budie-blood/native/**/*.c
+!budie-blood/native/**/*.h
+budie-blood/.blood/
+budie-blood/.blood-db/
+budie-blood/.blood-cache/
+budie-blood/blood-cache/
+budie-blood/blood-out/
+budie-blood/target/
+budie-blood/build/
+budie-blood/out/
+budie-blood/install.ps1
+budie-blood/install.sh
+budie-blood/config.json
+budie-blood/history.sqlite3
+budie-blood/budie_ocr_frame.png
+budie-blood/budie_call_chunk.wav
+budie-blood/*.exe
+budie-blood/*.dll
+budie-blood/*.lib
+budie-blood/*.obj
+budie-blood/*.o
+budie-blood/*.pdb
+budie-blood/*.ilk
+budie-blood/*.ll
+budie-blood/*.bc
