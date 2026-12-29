@@ -9,6 +9,7 @@ signals.
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import sys
 import threading
@@ -31,6 +32,16 @@ try:
 except ImportError:
     from src.stealth_window import install_silent_subprocess_patch
 install_silent_subprocess_patch()
+
+# When executed directly (python src/main.py), check dependencies and ask for
+# user consent before importing PyQt6 or other third-party libraries.
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    try:
+        from .bootstrap import ensure_dependencies as _ensure_deps
+    except ImportError:
+        from src.bootstrap import ensure_dependencies as _ensure_deps
+    if not _ensure_deps():
+        sys.exit(1)
 
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QApplication
@@ -1392,6 +1403,13 @@ class Application:
 
 
 def main() -> int:
+    if not getattr(sys, "frozen", False) and os.environ.get("BUDIE_DEPS_CHECKED") != "1":
+        try:
+            from .bootstrap import ensure_dependencies as _ensure_deps
+        except ImportError:
+            from src.bootstrap import ensure_dependencies as _ensure_deps
+        if not _ensure_deps():
+            return 1
     import argparse
     parser = argparse.ArgumentParser(description="Budie - Local AI Interview Copilot")
     parser.add_argument("--test-run", type=float, default=None, help="Automatically exit after N seconds (for dry-run testing)")

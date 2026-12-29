@@ -257,7 +257,13 @@ EXAM_NOISE_PATTERNS = (
     r"^(?:[A-Za-z0-9\)\(\[\]\|><\s]{0,6})?\d{1,2}\s*:\s*\d{1,2}(?:\s*:\s*\d{0,2})?[\s\:\]\)\|=\—\-]*$",  # standalone timers e.g. 00:04:14, S| 00:00:59
     r"^[^\w?]*\d{1,2}\s*:\s*\d{2}(?:\s*:\s*\d{2})?\b.*?(?:government|logout|quiz|portal|assessment).*$",
     r"^[oO0qQ\)\(\[\]SsDd>\|]{1,4}\s*[\|\)\]\s]+\d{0,2}\s*:\s*\d{0,2}[\s\:\]\)\|]*$",  # truncated stopwatch timers like "D> | 0:02:"
-    r"^(?:skip|next|back|previous|save\s*&\s*next|submit|finish\s*test)(?:\s+(?:skip|next|back|previous|save\s*&\s*next|submit|clear\s*answer|question|exam|quiz|test))*$",
+    r"^(?:skip|next|back|previous|save\s*&\s*next|submit|finish\s*test)(?:\s*(?:>|→|»|\||skip|next|back|previous|save\s*&\s*next|submit|clear\s*answer|question|exam|quiz|test))*$",
+    r"^select\s+your\s+answer\b.*$",
+    r"^\d+\s+warnings?\b.*$",
+    r"^activity\s*$",
+    r"^copy\s+blocked\b.*$",
+    r"^right[-\s]?click\s+blocked\b.*$",
+    r"^\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)\s*$",
     r"^navigator\b.*$",
     r"^.*\b\d*\s*answered\b.*\btotal\b.*$",
     r"^(?:[oOqQ0]\s+)?mark\s+for\s+review\b.*$",
@@ -305,7 +311,7 @@ OPTION_REGEX = re.compile(
     r"(?:[\(\[\{]?(?:[Oo][Pp][Tt][Ii][Oo][Nn]\s+)([A-Fa-f1-6])[\.\)\:\-\]\}\s]\s*)"
     r"|(?:[\(\[\{]?([A-Fa-f1-6])[\.\)\:\-\]\}]\s*)"
     r"|(?:[○●□■\u25cb\u25cf\u25a1\u25a0◎◉©®]\s*([A-Fa-f1-6])(?:[\.\)\:\-]\s*|\s+))"
-    r"|(?:([B-F1-6])\s+(?=[A-Za-z0-9\"“\(]))"
+    r"|(?:([B-F])\s+(?=[A-Za-z0-9\"“\(]))"
     r"|(?:(A)\s+(?=[A-Z0-9\"“\(]))"
     r")(.*)$"
 )
@@ -354,6 +360,70 @@ def is_multi_select_question(q_text: str, options: list[str] = None, raw_text: s
             return True, "Options contain checkbox markers"
 
     return False, "Single choice"
+
+
+def _ocr_extraction_looks_broken(
+    q_stem: str,
+    options: list[str],
+    ocr_text: str = "",
+) -> tuple[bool, str]:
+    """Return ``(is_broken, reason)`` when OCR likely dropped/merged MCQ options.
+
+    Used to escalate directly to a multimodal Vision model so rounded-box
+    option badges (e.g. ``[A] [B] [C] [D]``) and multi-column cards are read
+    from pixels rather than corrupted OCR text.
+    """
+    stem = (q_stem or "").strip()
+    if not options:
+        if stem and ("?" in stem or "select your answer" in (ocr_text or "").lower()):
+            return True, "Question detected without extracted options"
+        return False, ""
+
+    if len(options) < 2 and stem and "?" in stem:
+        return True, f"Only {len(options)} option extracted for question"
+
+    letters: list[str] = []
+    for opt in options:
+        m = re.match(r"^\s*Option\s+([A-Za-z0-9]+)\s*:\s*(.*)$", opt, re.IGNORECASE)
+        if not m:
+            continue
+        let = m.group(1).upper()
+        body = m.group(2).strip()
+        letters.append(let)
+        # Merged-option heuristic: overly long body containing multiple sentences
+        if len(body) > 280 and len(re.findall(r"\.\s+[A-Z]", body)) >= 1:
+            return True, f"Option {let} appears merged with adjacent option text"
+
+    if not letters:
+        return False, ""
+
+    # Flag duplicate letters
+    if len(set(letters)) != len(letters):
+        return True, f"Duplicate option letters detected: {letters}"
+
+    # Flag suspicious digit labels mixed with letters or unexpected digit like '6'
+    alpha_lets = [l for l in letters if len(l) == 1 and l in "ABCDEF"]
+    digit_lets = [l for l in letters if l.isdigit()]
+    if alpha_lets and digit_lets:
+        return True, f"Mixed letter and digit option labels: {letters}"
+    if digit_lets and not alpha_lets:
+        nums = sorted(int(l) for l in digit_lets)
+        if nums != list(range(1, len(nums) + 1)):
+            return True, f"Non-sequential numeric option labels: {letters}"
+
+    # Flag missing option letters (e.g. A, C, D -> B dropped and merged into A)
+    if alpha_lets and all(l in "ABCDEF" for l in alpha_lets):
+        idxs = sorted(ord(l) - ord("A") for l in alpha_lets)
+        expected = list(range(idxs[0], idxs[-1] + 1))
+        if idxs != expected or idxs[0] != 0:
+            return True, f"Option letter gap/shift detected: {letters}"
+
+    # Flag common sidebar pollution leaking into extracted option text
+    joined_opts = " ".join(options).lower()
+    if any(tok in joined_opts for tok in ("copy blocked", "right-click blocked", "save &next", "save & next")):
+        return True, "UI chrome leaked into extracted option text"
+
+    return False, ""
 
 
 def _sort_block_into_lines(block_items: list[dict[str, Any]]) -> list[str]:
@@ -528,6 +598,8 @@ def sort_ocr_boxes_topologically(result) -> list[str]:
                 1 for kw in (
                     "navigator", "total question", "legend", "answered",
                     "skipped", "disclaimer", "not visited", " total",
+                    "warnings", "activity", "copy blocked", "right-click blocked",
+                    "verified",
                 )
                 if kw in joined
             )
@@ -1013,7 +1085,7 @@ def extract_test_question_and_options(raw_text: str) -> tuple[str, list[str], st
         r"\s+(?:[©®◎◉○●□■☐☑@]\s+(?=[A-Za-z0-9\"“\(])|(?:\(\s*\)|\[\s*\])\s+(?=[A-Za-z0-9\"“\(]))"
     )
     _INLINE_FOOTER_TAIL_RE = re.compile(
-        r"\s+(?:DISCLAIMER\b.*|Copyright\s*©.*|Content\s+owned,?\s+updated.*|Last\s+Updated\s*:.*|This\s+website\s+(?:is\s+designed|belongs).*)$",
+        r"\s+(?:DISCLAIMER\b.*|Copyright\s*©.*|Content\s+owned,?\s+updated.*|Last\s+Updated\s*:.*|This\s+website\s+(?:is\s+designed|belongs).*|Save\s*&\s*next\s*[>→»]?.*|Copy\s+blocked.*|Right[-\s]?click\s+blocked.*)$",
         re.IGNORECASE,
     )
     normalized_opt_lines: list[str] = []
@@ -2832,6 +2904,8 @@ class ScreenSolverWorker(QThread):
         kind = detected_kind or getattr(self, "_detected_content_kind", None)
         if mode in ("auto", "question") and kind in ("coding", "diagram", "slide"):
             mode = kind
+        elif mode == "brief" and getattr(self, "_force_auto_vision_prompt", False):
+            mode = "auto"
         if is_multi_select is None:
             is_multi_select = getattr(self, "_current_is_multi_select", False)
 
@@ -2965,14 +3039,17 @@ class ScreenSolverWorker(QThread):
                         return
                 raise RuntimeError(f"Ollama returned HTTP {res.status_code}")
         except Exception as exc:
-            logger.warning(f"Ollama vision inference failed ({exc}); using fallback solution.")
-            self._solve_with_mock()
+            logger.error(f"Ollama vision inference failed: {exc}")
+            self.error.emit(f"Ollama vision error: {exc}")
+            if self._mock_mode:
+                self._solve_with_mock()
 
     def _solve_with_groq(self, image_b64: str) -> None:
         """Send screenshot to Groq vision model."""
         if Groq is None:
             self.error.emit("groq SDK is not installed")
-            self._solve_with_mock()
+            if self._mock_mode:
+                self._solve_with_mock()
             return
 
         client = Groq(api_key=self.vision_api_key)
@@ -2999,7 +3076,8 @@ class ScreenSolverWorker(QThread):
         except Exception as exc:
             logger.error(f"Vision LLM error: {exc}")
             self.error.emit(f"Vision LLM error: {exc}")
-            self._solve_with_mock()
+            if self._mock_mode:
+                self._solve_with_mock()
 
     def _solve_with_openai(self, image_b64: str) -> None:
         """Send screenshot to OpenAI-compatible vision model (OpenAI, OpenRouter, Ornith, etc.)."""
@@ -3039,18 +3117,21 @@ class ScreenSolverWorker(QThread):
         if self.vision_provider == "nvidia" and "nemotron" in v_model.lower():
             payload["chat_template_kwargs"] = {"enable_thinking": False}
         try:
-            with httpx.Client(timeout=45.0) as client:
+            with httpx.Client(timeout=60.0) as client:
                 res = client.post(url, headers=headers, json=payload)
                 if res.status_code == 200:
                     data = res.json()
-                    answer = data["choices"][0]["message"]["content"]
+                    answer = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
+                    if not answer:
+                        raise RuntimeError("Vision API returned an empty response")
                     self._emit_answer(answer)
                     return
-                raise RuntimeError(f"OpenAI vision returned HTTP {res.status_code}")
+                raise RuntimeError(f"Vision API returned HTTP {res.status_code}: {res.text[:160]}")
         except Exception as exc:
             logger.error(f"OpenAI vision error: {exc}")
             self.error.emit(f"Vision error: {exc}")
-            self._solve_with_mock()
+            if self._mock_mode:
+                self._solve_with_mock()
 
     def _solve_with_mock(self) -> None:
         """Return a structured test answer based on solver_mode."""
@@ -3271,17 +3352,30 @@ class ScreenSolverWorker(QThread):
                         self._solve_with_mock()
                     return
 
-                self.status.emit(f"OCR read {len(ocr_text)} chars — answering with text LLM...")
-                try:
-                    self._solve_with_text_llm(ocr_text)
-                    return  # answered successfully
-                except Exception as exc:
-                    logger.warning("Text-LLM solve failed (%s); providing extracted test solution.", exc)
-                    q_to_solve = getattr(self, "_current_eval_question", "")
-                    opts_to_solve = getattr(self, "_current_eval_options", [])
-                    if q_to_solve or opts_to_solve:
-                        self._solve_with_extracted_question(q_to_solve, opts_to_solve, ocr_text)
-                        return
+                # Escalate straight to the Vision model when OCR dropped/merged options or captured UI noise
+                q_chk = getattr(self, "_current_eval_question", "")
+                opts_chk = getattr(self, "_current_eval_options", [])
+                ocr_broken, broken_reason = (
+                    _ocr_extraction_looks_broken(q_chk, opts_chk, ocr_text)
+                    if detected_kind == "question"
+                    else (False, "")
+                )
+                if ocr_broken and has_vision_creds:
+                    logger.info("Escalating to Vision AI (%s)", broken_reason)
+                    self.status.emit(f"OCR incomplete ({broken_reason}) — reading image with Vision AI...")
+                    self._used_fallback_vision = True
+                    self._force_auto_vision_prompt = True
+                    skip_ocr_text_llm = True
+                else:
+                    self.status.emit(f"OCR read {len(ocr_text)} chars — answering with text LLM...")
+                    try:
+                        self._solve_with_text_llm(ocr_text)
+                        return  # answered successfully
+                    except Exception as exc:
+                        logger.warning("Text-LLM solve failed (%s); providing extracted test solution.", exc)
+                        if q_chk or opts_chk:
+                            self._solve_with_extracted_question(q_chk, opts_chk, ocr_text)
+                            return
 
         # If OCR text didn't yield a question (e.g. diagrams or blank screen):
         if self._mock_mode:
@@ -3305,7 +3399,7 @@ class ScreenSolverWorker(QThread):
             image_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
         except Exception as exc:
             logger.error(f"Image encoding for vision failed: {exc}")
-            self._solve_with_mock()
+            self.error.emit(f"Image encoding for vision failed: {exc}")
             return
 
         self.status.emit(f"Analyzing with {self.vision_provider} vision...")
@@ -3317,15 +3411,20 @@ class ScreenSolverWorker(QThread):
             elif self.vision_provider in ("openai", "openrouter", "ornith", "nvidia"):
                 self._solve_with_openai(image_b64)
             else:
-                self._solve_with_mock()
+                if self._mock_mode:
+                    self._solve_with_mock()
+                else:
+                    self.error.emit(f"Unsupported vision provider: {self.vision_provider}")
         except Exception as exc:
-            logger.warning("Vision solve failed (%s); falling back to offline domain solver.", exc)
+            logger.warning("Vision solve failed (%s).", exc)
             q_to_solve = getattr(self, "_current_eval_question", "")
             opts_to_solve = getattr(self, "_current_eval_options", [])
             if q_to_solve or opts_to_solve:
                 self._solve_with_extracted_question(q_to_solve, opts_to_solve, ocr_text)
-            else:
+            elif self._mock_mode:
                 self._solve_with_mock()
+            else:
+                self.error.emit(f"Screen analysis failed: {exc}")
 
 
 # Alias for flexible importing

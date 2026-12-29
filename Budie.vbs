@@ -9,6 +9,7 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 
 WshShell.CurrentDirectory = scriptDir
+WshShell.Environment("PROCESS")("BUDIE_SILENT_LAUNCH") = "1"
 
 ' Launch run.bat completely invisible (window style 0, no command prompt window)
 cmd = """" & scriptDir & "\run.bat"""

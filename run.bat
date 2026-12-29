@@ -72,25 +72,21 @@ if not defined PYTHON (
     echo Please install Python 3.10+ from https://www.python.org/downloads/
     echo and make sure "Add Python to PATH" is checked during installation.
     echo.
-    pause
+    if not "%BUDIE_SILENT_LAUNCH%"=="1" pause
     exit /b 1
 )
 
 echo [Budie] Using Python: %PYTHON%
 
-REM 3) Check whether dependencies are installed; install if missing
-"%PYTHON%" -c "import PyQt6" >nul 2>&1
+REM 3) Check all dependencies and auto-install missing packages after user consent
+"%PYTHON%" "%~dp0src\bootstrap.py"
 if errorlevel 1 (
-    echo [Budie] First run — installing dependencies...
-    "%PYTHON%" -m pip install --upgrade pip
-    "%PYTHON%" -m pip install -r "%~dp0requirements.txt"
-    if errorlevel 1 (
-        echo.
-        echo [Budie] ERROR: Failed to install dependencies.
-        pause
-        exit /b 1
-    )
+    echo.
+    echo [Budie] Launch cancelled or required dependencies could not be installed.
+    if not "%BUDIE_SILENT_LAUNCH%"=="1" pause
+    exit /b 1
 )
+set "BUDIE_DEPS_CHECKED=1"
 
 REM 4) Launch the app with pythonw.exe (no console window)
 echo [Budie] Launching overlay...
